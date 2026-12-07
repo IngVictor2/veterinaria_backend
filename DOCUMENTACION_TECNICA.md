@@ -136,8 +136,16 @@ PENDIENTE ──→ CONFIRMADA ──→ ATENDIDA
 | POST | `/auth/login` | ❌ | Inicio de sesión → JWT + roles + modulos (desde `rol_modulo`) |
 | POST | `/auth/logout` | ✅ | Mensaje informativo |
 | POST | `/auth/cambiar-password` | ✅ | Cambiar contraseña |
-| POST | `/auth/solicitar-recuperacion` | ❌ | Solicitar token de recuperación (se devuelve en la respuesta; sin envío por correo) |
-| POST | `/auth/reset-password?token=` | ❌ | Resetear contraseña con token |
+| POST | `/auth/solicitar-recuperacion` | ❌ | Solicitar enlace de recuperación; envía el token por correo |
+| POST | `/auth/reset-password?token=` | ❌ | Resetear contraseña con el token del correo |
+
+#### Recuperación de contraseña por correo
+
+- `POST /auth/solicitar-recuperacion` responde siempre con el mismo mensaje genérico, exista o no el correo, para no revelar qué cuentas están registradas.
+- Si el correo existe, genera un token UUID de un solo uso, invalida los tokens anteriores y lo guarda en `password_reset_token` con vencimiento de **1 hora**.
+- El enlace enviado es `${FRONTEND_URL}/reset-password?token=...`.
+- Si SMTP no está configurado, el endpoint responde igual pero registra una advertencia en el log; no se envía correo.
+- El endpoint de reset valida el token, que no esté usado y que no haya vencido; luego guarda la nueva contraseña con BCrypt y marca el token como usado.
 
 ### Clientes (`/clientes`)
 
@@ -362,6 +370,27 @@ app:
 | `DB_NAME` | Nombre de la base (ej: `neondb`) |
 | `DB_USER` | Usuario de la base |
 | `DB_PASSWORD` | Contraseña de la base |
+| `FRONTEND_URL` | URL pública del frontend para armar el enlace (ej: `https://vetclinicbaq.vercel.app`) |
+| `MAIL_HOST` | Servidor SMTP (ej: `smtp.gmail.com`, `smtp.resend.com`) |
+| `MAIL_PORT` | Puerto SMTP (587 para STARTTLS, 465 para SSL) |
+| `MAIL_USERNAME` | Usuario SMTP del proveedor |
+| `MAIL_PASSWORD` | Contraseña o API key SMTP |
+| `MAIL_FROM` | Remitente verificado (ej: `no-reply@tudominio.com`) |
+| `MAIL_ENABLED` | `true` para enviar correos |
+| `MAIL_AUTH` | `true` si el proveedor exige autenticación |
+| `MAIL_STARTTLS` | `true` para puerto 587 |
+| `MAIL_SSL` | `true` para puerto 465 |
+| `MAIL_LOG_LINK` | `true` solo en desarrollo para registrar el enlace si no hay SMTP; en producción debe ser `false` |
+
+Ejemplos de proveedor:
+
+```text
+Gmail:      MAIL_HOST=smtp.gmail.com       MAIL_PORT=587  MAIL_STARTTLS=true   MAIL_SSL=false
+Resend:     MAIL_HOST=smtp.resend.com      MAIL_PORT=587  MAIL_USERNAME=resend MAIL_PASSWORD=<API key>
+SendGrid:   MAIL_HOST=smtp.sendgrid.net    MAIL_PORT=587  MAIL_USERNAME=apikey MAIL_PASSWORD=<API key>
+```
+
+> Usa una contraseña de aplicación o API key, nunca la contraseña personal del correo. El remitente `MAIL_FROM` debe estar verificado por el proveedor.
 
 ### Datos de catálogo (seed manual)
 

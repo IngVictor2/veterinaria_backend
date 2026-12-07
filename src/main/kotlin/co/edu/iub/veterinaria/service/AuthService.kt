@@ -8,6 +8,7 @@ import co.edu.iub.veterinaria.exception.ResourceNotFoundException
 import co.edu.iub.veterinaria.model.*
 import co.edu.iub.veterinaria.repository.*
 import co.edu.iub.veterinaria.security.JwtTokenProvider
+import org.slf4j.LoggerFactory
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
@@ -26,8 +27,11 @@ class AuthService(
     private val jwtTokenProvider: JwtTokenProvider,
     private val passwordEncoder: PasswordEncoder,
     private val rolModuloRepository: RolModuloRepository,
-    private val mascotaRepository: MascotaRepository
+    private val mascotaRepository: MascotaRepository,
+    private val emailService: EmailService
 ) {
+
+    private val log = LoggerFactory.getLogger(AuthService::class.java)
 
     @Transactional
     fun register(request: RegisterRequest): AuthResponse {
@@ -200,9 +204,16 @@ class AuthService(
     }
 
     @Transactional
-    fun requestPasswordReset(request: ResetPasswordRequest): String? {
-        val usuario = usuarioRepository.findByCorreo(request.correo)
-            ?: return null
+    fun requestPasswordReset(request: ResetPasswordRequest) {
+        val correo = request.correo.trim().lowercase()
+        val usuario = usuarioRepository.findByCorreo(correo) ?: return
+
+        val anteriores = passwordResetTokenRepository
+            .findByUsuarioIdUsuarioAndUsadoFalse(usuario.idUsuario!!)
+        if (anteriores.isNotEmpty()) {
+            anteriores.forEach { it.usado = true }
+            passwordResetTokenRepository.saveAll(anteriores)
+        }
 
         val token = PasswordResetToken().apply {
             this.usuario = usuario
@@ -211,7 +222,15 @@ class AuthService(
         }
         passwordResetTokenRepository.save(token)
 
-        return token.token
+        try {
+            emailService.enviarRecuperacionPassword(
+                correo = correo,
+                nombre = usuario.nombreUsuario,
+                token = token.token
+            )
+        } catch (e: Exception) {
+            log.error("No se pudo enviar el correo de recuperación a {}", correo, e)
+        }
     }
 
     @Transactional

@@ -11,6 +11,23 @@ spring:
         password: ${DB_PASSWORD}
         driver-class-name: org.postgresql.Driver
 
+    mail:
+        host: ${MAIL_HOST:}
+        port: ${MAIL_PORT:587}
+        username: ${MAIL_USERNAME:}
+        password: ${MAIL_PASSWORD:}
+        properties:
+            mail:
+                smtp:
+                    auth: ${MAIL_AUTH:true}
+                    starttls:
+                        enable: ${MAIL_STARTTLS:true}
+                    ssl:
+                        enable: ${MAIL_SSL:false}
+                    connectiontimeout: 5000
+                    timeout: 5000
+                    writetimeout: 5000
+
     jpa:
         hibernate:
             ddl-auto: none
@@ -42,6 +59,11 @@ app:
     jwt:
         secret: ${JWT_SECRET:this-is-a-dev-secret-must-be-at-least-32-bytes}
         expiration-minutes: ${JWT_EXPIRATION_MINUTES:30}
+
+    frontend-url: ${FRONTEND_URL:https://vetclinicbaq.vercel.app}
+    mail-from: ${MAIL_FROM:no-reply@vetclinic.local}
+    mail-enabled: ${MAIL_ENABLED:true}
+    mail-log-link: ${MAIL_LOG_LINK:false}
 
     wompi:
         base-url: ${WOMPI_BASE_URL:https://sandbox.wompi.co/v1}
