@@ -371,26 +371,28 @@ app:
 | `DB_USER` | Usuario de la base |
 | `DB_PASSWORD` | Contraseña de la base |
 | `FRONTEND_URL` | URL pública del frontend para armar el enlace (ej: `https://vetclinicbaq.vercel.app`) |
-| `MAIL_HOST` | Servidor SMTP (ej: `smtp.gmail.com`, `smtp.resend.com`) |
-| `MAIL_PORT` | Puerto SMTP (587 para STARTTLS, 465 para SSL) |
-| `MAIL_USERNAME` | Usuario SMTP del proveedor |
-| `MAIL_PASSWORD` | Contraseña o API key SMTP |
-| `MAIL_FROM` | Remitente verificado (ej: `no-reply@tudominio.com`) |
+| `MAIL_PROVIDER` | `smtp` para local/servicio pagado; `brevo` o `sendgrid` para Render Free |
+| `MAIL_API_KEY` | API key de Brevo o SendGrid (solo para `brevo`/`sendgrid`) |
+| `MAIL_API_URL` | Opcional; solo para pruebas locales con un servidor HTTP simulado |
+| `MAIL_FROM` | Remitente verificado en el proveedor |
+| `MAIL_FROM_NAME` | Nombre visible del remitente (ej: `VetClinic`) |
 | `MAIL_ENABLED` | `true` para enviar correos |
-| `MAIL_AUTH` | `true` si el proveedor exige autenticación |
-| `MAIL_STARTTLS` | `true` para puerto 587 |
-| `MAIL_SSL` | `true` para puerto 465 |
-| `MAIL_LOG_LINK` | `true` solo en desarrollo para registrar el enlace si no hay SMTP; en producción debe ser `false` |
+| `MAIL_LOG_LINK` | `true` solo en desarrollo; en producción debe ser `false` |
 
-Ejemplos de proveedor:
+> **Render Free bloquea los puertos SMTP 25, 465 y 587.** Por eso, en el plan gratuito usa `MAIL_PROVIDER=brevo` o `sendgrid`; el envío viaja por HTTPS (puerto 443) y no requiere dominio propio. Solo necesitas verificar un correo remitente en el proveedor.
+>
+> El SMTP (`MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_AUTH`, `MAIL_STARTTLS`, `MAIL_SSL`) queda disponible para desarrollo local o para un servicio de Render pagado.
+
+Ejemplos sin dominio:
 
 ```text
-Gmail:      MAIL_HOST=smtp.gmail.com       MAIL_PORT=587  MAIL_STARTTLS=true   MAIL_SSL=false
-Resend:     MAIL_HOST=smtp.resend.com      MAIL_PORT=587  MAIL_USERNAME=resend MAIL_PASSWORD=<API key>
-SendGrid:   MAIL_HOST=smtp.sendgrid.net    MAIL_PORT=587  MAIL_USERNAME=apikey MAIL_PASSWORD=<API key>
+Brevo:     MAIL_PROVIDER=brevo     MAIL_API_KEY=<API key>  MAIL_FROM=<correo verificado>
+SendGrid:  MAIL_PROVIDER=sendgrid  MAIL_API_KEY=<API key>  MAIL_FROM=<correo verificado>
 ```
 
-> Usa una contraseña de aplicación o API key, nunca la contraseña personal del correo. El remitente `MAIL_FROM` debe estar verificado por el proveedor.
+En Brevo o SendGrid debes verificar el correo de `MAIL_FROM` (Single Sender Verification). No necesitas comprar ni configurar un dominio.
+
+> Usa una contraseña de aplicación o API key, nunca la contraseña personal del correo.
 
 ### Datos de catálogo (seed manual)
 

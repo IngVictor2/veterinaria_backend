@@ -61,7 +61,11 @@ app:
         expiration-minutes: ${JWT_EXPIRATION_MINUTES:30}
 
     frontend-url: ${FRONTEND_URL:https://vetclinicbaq.vercel.app}
+    mail-provider: ${MAIL_PROVIDER:smtp}
+    mail-api-key: ${MAIL_API_KEY:}
+    mail-api-url: ${MAIL_API_URL:}
     mail-from: ${MAIL_FROM:no-reply@vetclinic.local}
+    mail-from-name: ${MAIL_FROM_NAME:VetClinic}
     mail-enabled: ${MAIL_ENABLED:true}
     mail-log-link: ${MAIL_LOG_LINK:false}
 
