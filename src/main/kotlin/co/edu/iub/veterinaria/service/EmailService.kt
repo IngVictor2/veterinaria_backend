@@ -38,6 +38,7 @@ class EmailService(
 
     fun enviarRecuperacionPassword(correo: String, nombre: String, token: String) {
         val enlace = "${frontendUrl.trimEnd('/')}/reset-password?token=$token"
+        val enlaceApp = "vetclinic://reset-password?token=$token"
 
         if (!mailEnabled) {
             log.warn("El envío de correos está deshabilitado. No se envió el correo a {}", correo)
@@ -45,7 +46,7 @@ class EmailService(
         }
 
         val tema = "Recupera tu contraseña | VetClinic"
-        val html = construirHtml(nombre, enlace)
+        val html = construirHtml(nombre, enlace, enlaceApp)
         val provider = mailProvider.trim().lowercase()
 
         when (provider) {
@@ -133,9 +134,10 @@ class EmailService(
         log.info("Correo de recuperación enviado por SMTP a {}", correo)
     }
 
-    private fun construirHtml(nombre: String, enlace: String): String {
+    private fun construirHtml(nombre: String, enlace: String, enlaceApp: String): String {
         val nombreSeguro = HtmlUtils.htmlEscape(nombre)
         val enlaceSeguro = HtmlUtils.htmlEscape(enlace)
+        val enlaceAppSeguro = HtmlUtils.htmlEscape(enlaceApp)
         return """
             <div style="font-family: Arial, sans-serif; color: #374151; max-width: 560px; margin: 0 auto;">
               <h2 style="color: #9D343C;">Recupera tu contraseña</h2>
@@ -147,6 +149,13 @@ class EmailService(
                   Restablecer contraseña
                 </a>
               </p>
+              <p style="margin: 0 0 28px;">
+                <a href="$enlaceAppSeguro"
+                   style="background: #ffffff; color: #9D343C; padding: 11px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; border: 1px solid #9D343C;">
+                  Abrir en la app
+                </a>
+              </p>
+              <p style="font-size: 12px; color: #6b7280;">Si tienes la app instalada, este bot&oacute;n la abrir&aacute; directamente. En un computador o sin la app, usa el bot&oacute;n principal.</p>
               <p>El enlace vence en 1 hora y solo puede usarse una vez.</p>
               <p>Si no solicitaste este cambio, ignora este mensaje; tu contraseña actual sigue funcionando.</p>
               <p style="font-size: 12px; color: #6b7280;">VetClinic · Clínica veterinaria</p>
