@@ -4,6 +4,8 @@ import co.edu.iub.veterinaria.model.TipoDocumento
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
+import jakarta.validation.constraints.Size
 
 data class ClienteRequest(
 
@@ -11,6 +13,8 @@ data class ClienteRequest(
     val tipoDocumento: TipoDocumento,
 
     @field:NotBlank(message = "El número de documento es obligatorio")
+    @field:Size(max = 30, message = "El número de documento no puede superar 30 caracteres")
+    @field:Pattern(regexp = "[A-Za-z0-9]+", message = "El documento solo admite letras y números")
     val numeroDocumento: String,
 
     @field:NotBlank(message = "El primer nombre es obligatorio")
@@ -23,6 +27,7 @@ data class ClienteRequest(
 
     val segundoApellido: String? = null,
 
+    @field:Pattern(regexp = "[0-9]{7,15}", message = "El teléfono debe tener entre 7 y 15 dígitos")
     val telefono: String? = null,
 
     @field:Email(message = "Correo inválido")

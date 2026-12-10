@@ -5,8 +5,10 @@ import co.edu.iub.veterinaria.dto.cliente.ClienteRequest
 import co.edu.iub.veterinaria.dto.cliente.ClienteResponse
 import co.edu.iub.veterinaria.dto.cliente.CrearUsuarioClienteRequest
 import co.edu.iub.veterinaria.exception.DuplicateResourceException
+import co.edu.iub.veterinaria.exception.InvalidRequestException
 import co.edu.iub.veterinaria.exception.ResourceNotFoundException
 import co.edu.iub.veterinaria.model.Cliente
+import co.edu.iub.veterinaria.model.TipoDocumento
 import co.edu.iub.veterinaria.model.Usuario
 import co.edu.iub.veterinaria.model.UsuarioRol
 import co.edu.iub.veterinaria.repository.ClienteRepository
@@ -46,6 +48,8 @@ class ClienteService(
     @Transactional
     fun crear(request: ClienteRequest): ClienteResponse {
 
+        validarDatos(request)
+
         if (clienteRepository.existsByNumeroDocumento(request.numeroDocumento))
             throw DuplicateResourceException("Ya existe ese documento")
 
@@ -72,6 +76,8 @@ class ClienteService(
 
     @Transactional
     fun actualizar(id: Int, request: ClienteRequest): ClienteResponse {
+
+        validarDatos(request)
 
         val cliente = clienteRepository.findById(id)
             .orElseThrow {
@@ -205,6 +211,24 @@ class ClienteService(
             "correo" to emailFinal,
             "mensaje" to "Usuario creado exitosamente para el cliente"
         )
+    }
+
+    private fun validarDatos(request: ClienteRequest) {
+        val documentoValido = when (request.tipoDocumento) {
+            TipoDocumento.CC -> request.numeroDocumento.matches(Regex("[0-9]{1,10}"))
+            TipoDocumento.CE -> request.numeroDocumento.matches(Regex("[0-9]{1,7}"))
+            TipoDocumento.PASAPORTE -> request.numeroDocumento.matches(Regex("[a-zA-Z0-9]{1,30}"))
+        }
+        if (!documentoValido) {
+            throw InvalidRequestException(
+                "El número de documento no es válido para el tipo seleccionado"
+            )
+        }
+        request.telefono?.let { telefono ->
+            if (!telefono.matches(Regex("[0-9]{7,15}"))) {
+                throw InvalidRequestException("El teléfono debe tener entre 7 y 15 dígitos")
+            }
+        }
     }
 
     private fun toResponse(cliente: Cliente): ClienteResponse {

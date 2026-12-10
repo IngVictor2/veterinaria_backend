@@ -7,6 +7,7 @@ import co.edu.iub.veterinaria.exception.InvalidStatusTransitionException
 import co.edu.iub.veterinaria.exception.ResourceNotFoundException
 import co.edu.iub.veterinaria.model.*
 import co.edu.iub.veterinaria.repository.*
+import co.edu.iub.veterinaria.util.CalendarioFestivos
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -107,18 +108,27 @@ class CitaService(
         if (idCliente != null && mascota.cliente.idCliente != idCliente) {
             throw AccessDeniedException("No tiene permisos para agendar una cita con esta mascota")
         }
-        val empleado = request.idEmpleado?.let { idEmpleado ->
-            empleadoRepository.findById(idEmpleado)
+        val idEmpleado = request.idEmpleado
+        val empleado = idEmpleado?.let { id ->
+            empleadoRepository.findById(id)
                 .orElseThrow { ResourceNotFoundException("Empleado no encontrado") }
         }
         val servicio = servicioRepository.findById(request.idServicio)
             .orElseThrow { ResourceNotFoundException("Servicio no encontrado") }
 
-        if (empleado != null) {
-            val duracion = DURACION_MINUTOS[servicio.tipoServicio] ?: 60
-            if (existeConflictoHorario(request.idEmpleado!!, request.fechaCita, request.horaCita, duracion)) {
+        val duracion = DURACION_MINUTOS[servicio.tipoServicio] ?: 60
+        validarHorario(request.fechaCita, request.horaCita, duracion, exigirFechaFutura = true)
+        if (idEmpleado != null) {
+            if (existeConflictoHorario(idEmpleado, request.fechaCita, request.horaCita, duracion)) {
                 throw DuplicateResourceException("El empleado ya tiene una cita en ese horario")
             }
+        } else if (existeConflictoCliente(
+                request.fechaCita, request.horaCita, duracion, servicio.tipoServicio
+            )
+        ) {
+            throw DuplicateResourceException(
+                "Ya existe una cita de ${servicio.tipoServicio} en ese horario"
+            )
         }
 
         val cita = Cita().apply {
@@ -143,6 +153,7 @@ class CitaService(
         val duracion = DURACION_MINUTOS[cita.servicio.tipoServicio] ?: 60
         val idEmpleado = request.idEmpleado ?: cita.empleado?.idEmpleado
             ?: throw InvalidRequestException("Se requiere un empleado para reprogramar la cita")
+        validarHorario(request.fechaCita, request.horaCita, duracion, exigirFechaFutura = true)
         if (existeConflictoHorario(
                 idEmpleado, request.fechaCita, request.horaCita, duracion, excludeId = id
             )
@@ -174,6 +185,7 @@ class CitaService(
             .orElseThrow { ResourceNotFoundException("Servicio no encontrado") }
 
         val duracion = DURACION_MINUTOS[servicio.tipoServicio] ?: 60
+        validarHorario(request.fechaCita, request.horaCita, duracion)
         if (existeConflictoHorario(
                 idEmpleado, request.fechaCita, request.horaCita, duracion, excludeId = id
             )
@@ -288,6 +300,65 @@ class CitaService(
         }
     }
 
+    private fun validarHorario(
+        fecha: LocalDate,
+        horaInicio: LocalTime,
+        duracionMinutos: Int,
+        exigirFechaFutura: Boolean = false
+    ) {
+        val hoy = LocalDate.now(ZONA_HORARIA)
+        if (exigirFechaFutura) {
+            if (fecha.isBefore(hoy)) {
+                throw InvalidRequestException("No se puede agendar una cita en una fecha pasada")
+            }
+            if (fecha.isAfter(hoy.plusMonths(2))) {
+                throw InvalidRequestException("La cita solo puede programarse hasta dos meses adelante")
+            }
+            if (fecha == hoy && !horaInicio.isAfter(LocalTime.now(ZONA_HORARIA))) {
+                throw InvalidRequestException("La hora de la cita ya pasó")
+            }
+        }
+        if (horaInicio.isBefore(HORA_INICIO_JORNADA)) {
+            throw InvalidRequestException("La cita debe iniciar a partir de las 7:00 AM")
+        }
+
+        val horaFin = horaInicio.plusMinutes(duracionMinutos.toLong())
+        val cierre = cierreJornada(fecha)
+        if (horaFin.isAfter(cierre)) {
+            val rango = if (cierre == HORA_FIN_JORNADA_DOMINGO) {
+                "7:00 AM - 1:00 PM"
+            } else {
+                "7:00 AM - 6:00 PM"
+            }
+            throw InvalidRequestException(
+                "La cita excede el horario laboral ($rango). " +
+                    "La hora maxima de inicio es las ${cierre.minusMinutes(duracionMinutos.toLong())}."
+            )
+        }
+    }
+
+    private fun cierreJornada(fecha: LocalDate): LocalTime {
+        val diaCorto = fecha.dayOfWeek == DayOfWeek.SUNDAY || CalendarioFestivos.esFestivo(fecha)
+        return if (diaCorto) HORA_FIN_JORNADA_DOMINGO else HORA_FIN_JORNADA
+    }
+
+    private fun existeConflictoCliente(
+        fecha: LocalDate,
+        horaInicio: LocalTime,
+        duracionMinutos: Int,
+        tipoServicio: TipoServicio
+    ): Boolean {
+        val horaFin = horaInicio.plusMinutes(duracionMinutos.toLong())
+        return citaRepository.findByFechaCita(fecha)
+            .filter { it.estadoCita != EstadoCita.CANCELADA && it.estadoCita != EstadoCita.ATENDIDA }
+            .filter { it.servicio.tipoServicio == tipoServicio }
+            .any { cita ->
+                val duracionExistente = DURACION_MINUTOS[cita.servicio.tipoServicio] ?: 60
+                val finExistente = cita.horaCita.plusMinutes(duracionExistente.toLong())
+                horaInicio.isBefore(finExistente) && horaFin.isAfter(cita.horaCita)
+            }
+    }
+
     private fun existeConflictoHorario(
         idEmpleado: Int,
         fecha: LocalDate,
@@ -295,21 +366,7 @@ class CitaService(
         duracionMinutos: Int,
         excludeId: Int? = null
     ): Boolean {
-        if (horaInicio.isBefore(HORA_INICIO_JORNADA)) {
-            throw InvalidRequestException("La cita debe iniciar a partir de las 7:00 AM")
-        }
-
         val horaFin = horaInicio.plusMinutes(duracionMinutos.toLong())
-        val esDomingo = fecha.dayOfWeek == DayOfWeek.SUNDAY
-        val horaFinJornada = if (esDomingo) HORA_FIN_JORNADA_DOMINGO else HORA_FIN_JORNADA
-        if (horaFin.isAfter(horaFinJornada)) {
-            val rango = if (esDomingo) "7:00 AM - 1:00 PM" else "7:00 AM - 6:00 PM"
-            throw InvalidRequestException(
-                "La cita excede el horario laboral ($rango). " +
-                "La hora maxima de inicio es las ${horaFinJornada.minusMinutes(duracionMinutos.toLong())}."
-            )
-        }
-
         return citaRepository
             .findByEmpleadoIdEmpleadoAndFechaCitaAndEstadoCitaNot(idEmpleado, fecha, EstadoCita.CANCELADA)
             .any { cita ->
